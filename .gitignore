@@ -221,3 +221,22 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Desclasificados: local artifacts
+.DS_Store
+.venv-metal/
+private-data/
+/models/
+/results/
+/corpus-1.5/
+/data/pdfs/
+/data/processed/registro-*.json
+/auditoria_corpus.json
+/gestionar_lotes-v*.py
+/run-pilot/
+/run-1.0/
+*.zip
+/b00*_auditoria_ocr.json
+/b00*_records_revisados.json
+/muestra_validacion_ocr.csv
+/references.json
