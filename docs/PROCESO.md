@@ -15,6 +15,15 @@ Objetivo: convertir documentos desclasificados sobre Colombia en datos consultab
 | 7 | Revisión humana (`ai_draft` → `human_verified`) | `schemas/review.py` | Sin interfaz utilizable; 0 verificados |
 | 8 | Consultar el texto | `indexar_texto.py` | Índice de búsqueda por página (SQLite FTS5); falta dataset consolidado |
 
+## Comando único
+
+```sh
+.venv/bin/python procesar.py      # OCR -> índice -> results/revision_paginas.csv
+.venv/bin/python indexar_texto.py --buscar "término"
+```
+
+Reanudable. El informe marca 35 de 862 páginas para revisión humana (16 con texto escaso, 19 con posible ruido). La heurística de ruido es simple y no detecta todos los errores de OCR.
+
 ## Repetir con un lote nuevo (hoy)
 
 ```sh
@@ -30,9 +39,9 @@ El gestor puede modificar archivos y usar la red: respaldar antes y usar `--simu
 
 1. **Etapa 4 sin código.** Falta un paso reproducible que, desde el texto OCR, genere el registro con un modelo y prompt versionados.
 2. ~~Texto completo por página~~ Hecho en local (`results/ocr-tesseract`, con hash por página). Falta evaluar su precisión y revisar las 16 páginas de texto escaso.
-3. **Sin comando único.** Hoy son scripts sueltos y hay versiones antiguas del gestor; falta un `pipeline` con etapas idempotentes y reanudables.
+3. **Comando único parcial** (`procesar.py`: OCR, índice, informe). Falta integrar descarga, auditoría y registros; `ocr_tesseract.py` aún exige exactamente 100 documentos y 862 páginas, y debe aceptar cualquier cantidad antes de procesar lotes nuevos.
 4. **Pruebas insuficientes.** No cubren todas las rutas del gestor ni del auditor; tampoco Docker, clonación limpia ni reconstrucción desde cero.
-5. **Sin control de calidad automático por página.** Las páginas con OCR vacío o pobre (sobre todo en b007) deben marcarse y enviarse a revisión, no pasar en silencio.
+5. **Control de calidad por página básico** (`results/revision_paginas.csv`). Falta afinarlo y evaluar el OCR contra transcripciones humanas.
 6. **Revisión humana sin flujo.** Falta una interfaz simple y registro de quién verificó qué.
 7. **Consulta básica hecha** (`python indexar_texto.py --buscar "término"`). Falta una interfaz de preguntas.
 8. **Derechos de redistribución** sin decidir (decisión del dueño del repositorio).
