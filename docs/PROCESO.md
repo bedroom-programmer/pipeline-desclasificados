@@ -15,6 +15,14 @@ Objetivo: convertir documentos desclasificados sobre Colombia en datos consultab
 | 7 | Revisión humana | `revisar.py` (`pendientes`, `ver`, `verificar`, `rechazar`) | Funciona por línea de comandos; registro de auditoría en `data/revisiones.jsonl`; 0 documentos verificados |
 | 8 | Consultar el texto | `indexar_texto.py` | Índice de búsqueda por página (SQLite FTS5); falta dataset consolidado |
 
+## Páginas de mala calidad: qué se probó y qué funciona
+
+- Tesseract (varias variantes: columnas, tapar anotaciones marginales, reescalado) se queda en ~60 % de palabras reconocidas en escaneos de impresora matricial degradados. No es una cuestión de ajuste: hace falta un modelo de visión.
+- `ocr_avanzado.py`: segunda pasada con variantes de Tesseract y elección por calidad léxica. Mejora páginas moderadas.
+- `ocr_vision.py`: transcripción con modelo de visión (Anthropic/OpenAI por API, o a mano/agente), con acuerdo contra Tesseract y nivel de `confianza`. Cola actual: 45 páginas con <80 % de palabras reconocidas; 1 transcrita como prueba (`nsarchive-ebb649-19890309` p.1), 44 pendientes.
+- Para completarlas sin supervisión: instalar `anthropic` u `openai`, definir la clave de API y ejecutar `python ocr_vision.py ejecutar --backend anthropic`, luego `importar` e `indexar_texto.py`. Esto envía imágenes a un servicio externo.
+- Hallazgo: la página de prueba dice que el Ejército detuvo sus programas de "propaganda negra" tras un fallo de la Corte Suprema; esa página no aparecía en búsquedas por el OCR original.
+
 ## Comando único
 
 ```sh

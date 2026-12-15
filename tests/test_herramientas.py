@@ -48,3 +48,14 @@ class Calidad(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Prioridad(unittest.TestCase):
+    def test_primera_fuente_gana_y_acuerdo(self):
+        import ocr_vision
+        d = Path(tempfile.mkdtemp())
+        for fuente in ("a", "b"):
+            (d / fuente / "x").mkdir(parents=True); (d / fuente / "x" / "p0001.json").write_text("{}")
+        self.assertEqual(indexar_texto.paginas([d / "a", d / "b"])[0].parent.parent.name, "a")
+        self.assertGreater(ocr_vision.acuerdo("The Army stopped all programs", "the army STOPPED all programs."), 0.9)
+        self.assertLess(ocr_vision.acuerdo("The Army stopped all programs", "xx yy zz ww"), 0.2)

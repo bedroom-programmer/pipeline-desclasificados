@@ -14,22 +14,32 @@ from pathlib import Path
 MIN_CARACTERES = 40
 
 
-def construir(ocr: Path, db: Path) -> None:
-    pages = sorted(ocr.glob("*/p*.json"))
+def paginas(fuentes: list[Path]) -> list[Path]:
+    """Une varias carpetas de OCR; para cada (documento, página) gana la primera fuente."""
+    elegidas = {}
+    for fuente in fuentes:
+        for p in sorted(fuente.glob("*/p*.json")):
+            elegidas.setdefault((p.parent.name, p.name), p)
+    return [elegidas[k] for k in sorted(elegidas)]
+
+
+def construir(ocr, db: Path) -> None:
+    fuentes = [ocr] if isinstance(ocr, Path) else list(ocr)
+    pages = paginas(fuentes)
     if not pages:
-        sys.exit(f"Sin páginas OCR en {ocr}")
+        sys.exit(f"Sin páginas OCR en {fuentes}")
     db.parent.mkdir(parents=True, exist_ok=True)
     tmp = db.with_suffix(".tmp")
     tmp.unlink(missing_ok=True)
     con = sqlite3.connect(tmp)
-    con.execute("CREATE TABLE paginas(doc_id, pagina INT, sha256, caracteres INT, revisar INT, estado)")
+    con.execute("CREATE TABLE paginas(doc_id, pagina INT, sha256, caracteres INT, revisar INT, estado, motor, confianza)")
     con.execute("CREATE VIRTUAL TABLE texto USING fts5(doc_id UNINDEXED, pagina UNINDEXED, contenido, tokenize='unicode61 remove_diacritics 2')")
     for p in pages:
         r = json.loads(p.read_text())
         ok = r.get("estado") == "ok"
         chars = r.get("caracteres", 0) if ok else 0
         revisar = int(not ok or chars < MIN_CARACTERES)
-        con.execute("INSERT INTO paginas VALUES(?,?,?,?,?,?)", (r["doc_id"], r["pagina"], r["sha256"], chars, revisar, r.get("estado")))
+        con.execute("INSERT INTO paginas VALUES(?,?,?,?,?,?,?,?)", (r["doc_id"], r["pagina"], r["sha256"], chars, revisar, r.get("estado"), r.get("motor", "tesseract"), r.get("confianza")))
         if ok:
             con.execute("INSERT INTO texto VALUES(?,?,?)", (r["doc_id"], r["pagina"], r["texto"]))
     con.commit()
@@ -51,7 +61,7 @@ def buscar(db: Path, consulta: str, limite: int = 15) -> None:
 
 if __name__ == "__main__":
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    a.add_argument("--ocr", type=Path, default=Path("results/ocr-tesseract"))
+    a.add_argument("--ocr", type=Path, nargs="+", default=[Path("results/ocr-vision"), Path("results/ocr-avanzado"), Path("results/ocr-tesseract")], help="Carpetas de OCR por prioridad (la primera gana)")
     a.add_argument("--db", type=Path, default=Path("results/indice.sqlite"))
     a.add_argument("--buscar")
     args = a.parse_args()
