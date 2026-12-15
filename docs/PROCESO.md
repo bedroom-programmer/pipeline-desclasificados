@@ -17,11 +17,11 @@ Objetivo: convertir documentos desclasificados sobre Colombia en datos consultab
 
 ## Páginas de mala calidad: qué se probó y qué funciona
 
-- Tesseract (varias variantes: columnas, tapar anotaciones marginales, reescalado) se queda en ~60 % de palabras reconocidas en escaneos de impresora matricial degradados. No es una cuestión de ajuste: hace falta un modelo de visión.
-- `ocr_avanzado.py`: segunda pasada con variantes de Tesseract y elección por calidad léxica. Mejora páginas moderadas.
-- `ocr_vision.py`: transcripción con modelo de visión (Anthropic/OpenAI por API, o a mano/agente), con acuerdo contra Tesseract y nivel de `confianza`. Cola actual: 45 páginas con <80 % de palabras reconocidas; 1 transcrita como prueba (`nsarchive-ebb649-19890309` p.1), 44 pendientes.
-- Para completarlas sin supervisión: instalar `anthropic` u `openai`, definir la clave de API y ejecutar `python ocr_vision.py ejecutar --backend anthropic`, luego `importar` e `indexar_texto.py`. Esto envía imágenes a un servicio externo.
-- Hallazgo: la página de prueba dice que el Ejército detuvo sus programas de "propaganda negra" tras un fallo de la Corte Suprema; esa página no aparecía en búsquedas por el OCR original.
+- **Detector calibrado.** La proporción de palabras reconocidas usa el vocabulario de Tesseract en inglés y español, el diccionario del sistema y el corpus, sobre palabras de 4+ letras. Una primera versión solo con vocabulario inglés marcó de más: los documentos en español y las páginas de códigos de enrutamiento parecían "malas". Con el detector calibrado, de 741 páginas con texto: mediana 0,98; 32 bajo 0,85; 16 bajo 0,80; 5 bajo 0,70. **La estimación anterior de "90 a 180 páginas malas" era errónea.**
+- Tesseract con variantes (columnas, tapar anotaciones marginales, reescalado) no mejora los escaneos de impresora matricial muy degradados (~60 %): ahí hace falta un modelo de visión (`ocr_avanzado.py` queda como segunda pasada).
+- `ocr_vision.py`: cola de páginas dudosas -> transcripción con modelo de visión -> `importar` compara con Tesseract y asigna `confianza`. Cola actual: 32 páginas. Transcritas: 6 (leídas por Claude en sesión). Resultado: en 2 Tesseract ya era correcto (acuerdo >0,94); en 3 era claramente peor (0,58-0,70); 1 era ilegible (0,35). De una muestra de las otras 13 con puntaje <0,80, la mayoría son encabezados de enrutamiento, listas de lugares, tablas o mapas: falsos positivos. Quedan 26 en cola, sin transcribir.
+- **Usar API para el resto:** `python llm.py` muestra qué falta (clave, SDK). Configurar `ANTHROPIC_API_KEY` u `OPENAI_API_KEY` (variable de entorno o `.env`), `pip install -r requirements-llm.txt`, y `python ocr_vision.py ejecutar [--backend anthropic|openai]`, luego `importar` e `indexar_texto.py`. Envía imágenes a un tercero.
+- Las transcripciones son borradores hasta revisión humana (`revision_humana: pendiente`).
 
 ## Comando único
 
