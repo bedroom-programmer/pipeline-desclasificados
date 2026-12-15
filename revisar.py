@@ -57,7 +57,13 @@ def registrar(doc_id, decision, revisor, nota="", records=RECORDS, log=LOG):
     return entrada
 
 
+def _cargar_records():
+    if not RECORDS.exists():
+        sys.exit(f"No existe {RECORDS}. Los registros no van en Git: regenerarlos (generar_registros.py o pipeline.py) o copiarlos ahí.")
+
+
 def main(argv=None):
+    _cargar_records()
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = a.add_subparsers(dest="cmd", required=True)
     sub.add_parser("pendientes")

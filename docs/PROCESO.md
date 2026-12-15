@@ -65,3 +65,15 @@ El gestor puede modificar archivos y usar la red: respaldar antes y usar `--simu
 6. Pruebas de extremo a extremo con un lote pequeño desde cero.
 
 Regla de oro: nada se presenta como verificado hasta que un humano lo marque; toda afirmación debe poder rastrearse a documento y página.
+
+
+## Precisión medida con muestra (preliminar)
+
+Se tomaron al azar (semilla 2026) 8 páginas con >=300 caracteres de texto, fuera de la cola de visión; se transcribieron 3 a mano (lectura de la imagen) y se compararon palabra a palabra con Tesseract. Acuerdo: 0,95 / 0,87 / 0,69. Muestra de n=3: es un indicio, no una cifra certificada (faltan 5 por transcribir y revisión humana independiente).
+
+Los errores no estaban en la prosa (un solo error de palabra: "bering" por "being") sino en:
+- **Códigos alfanuméricos**: la "Z" final de las fechas-hora de cables se lee como "2" (`041918Z` -> `0419182`); códigos de exención `25X1` -> `20X1`. Buscar por esos códigos exige tolerar la confusión Z/2 y 5/0.
+- **Orden de lectura en tablas** (cabecera INFO de los cables): las columnas salen desordenadas.
+- **Texto espaciado** ("C O N F I D E N T I A L") se parte en letras sueltas.
+
+Consecuencia para el uso: las preguntas sobre narrativa (quién, qué, dónde) son fiables; fechas-hora, códigos y tablas deben verificarse contra la imagen.

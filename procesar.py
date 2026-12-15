@@ -11,6 +11,22 @@ from pathlib import Path
 OCR = Path("results/ocr-tesseract")
 
 
+def verificar_entorno(root: Path = Path("data/pdfs")) -> list[str]:
+    """Problemas que impiden procesar, con la acción concreta para resolverlos."""
+    import shutil
+    problemas = []
+    if not shutil.which("tesseract"):
+        problemas.append("Falta Tesseract. Instalar: brew install tesseract tesseract-lang (macOS) o apt install tesseract-ocr tesseract-ocr-spa tesseract-ocr-eng (Linux).")
+    else:
+        langs = subprocess.run(["tesseract", "--list-langs"], capture_output=True, text=True).stdout.split()
+        faltan = {"eng", "spa"} - set(langs)
+        if faltan:
+            problemas.append(f"Tesseract no tiene los idiomas {sorted(faltan)}. Instalar los paquetes de idioma.")
+    if not any(root.glob("**/manifest-current.json")) and not any(root.glob("**/*.pdf")):
+        problemas.append(f"No hay PDFs en {root}/. Los PDFs no van en Git: colocarlos ahí (ver docs/PROCESO.md) o usar --root.")
+    return problemas
+
+
 def calidad(texto: str) -> tuple[float, float]:
     """(proporción de caracteres alfanuméricos/espacio, proporción de palabras de >=3 letras)."""
     if not texto.strip():
@@ -50,6 +66,9 @@ if __name__ == "__main__":
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("--workers", default="8")
     args = a.parse_args()
+    problemas = verificar_entorno()
+    if problemas:
+        sys.exit("No se puede procesar:\n- " + "\n- ".join(problemas))
     py = sys.executable
     subprocess.run([py, "ocr_tesseract.py", "--workers", args.workers, "--out", str(OCR)], check=True)
     subprocess.run([py, "indexar_texto.py"], check=True)

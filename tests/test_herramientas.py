@@ -59,3 +59,9 @@ class Prioridad(unittest.TestCase):
         self.assertEqual(indexar_texto.paginas([d / "a", d / "b"])[0].parent.parent.name, "a")
         self.assertGreater(ocr_vision.acuerdo("The Army stopped all programs", "the army STOPPED all programs."), 0.9)
         self.assertLess(ocr_vision.acuerdo("The Army stopped all programs", "xx yy zz ww"), 0.2)
+
+
+def test_verificar_entorno_sin_pdfs(tmp_path):
+    import procesar
+    problemas = procesar.verificar_entorno(tmp_path)
+    assert any("No hay PDFs" in p for p in problemas)
