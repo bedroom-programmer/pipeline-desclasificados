@@ -67,13 +67,23 @@ El gestor puede modificar archivos y usar la red: respaldar antes y usar `--simu
 Regla de oro: nada se presenta como verificado hasta que un humano lo marque; toda afirmación debe poder rastrearse a documento y página.
 
 
-## Precisión medida con muestra (preliminar)
+## Precisión medida con muestra
 
-Se tomaron al azar (semilla 2026) 8 páginas con >=300 caracteres de texto, fuera de la cola de visión; se transcribieron 3 a mano (lectura de la imagen) y se compararon palabra a palabra con Tesseract. Acuerdo: 0,95 / 0,87 / 0,69. Muestra de n=3: es un indicio, no una cifra certificada (faltan 5 por transcribir y revisión humana independiente).
+Muestra aleatoria (semilla 2026) de 8 páginas con >=300 caracteres de texto, fuera de la cola de visión. Cada una se transcribió leyendo la imagen y se comparó palabra a palabra con Tesseract (proporción de palabras de la transcripción que Tesseract reproduce).
 
-Los errores no estaban en la prosa (un solo error de palabra: "bering" por "being") sino en:
-- **Códigos alfanuméricos**: la "Z" final de las fechas-hora de cables se lee como "2" (`041918Z` -> `0419182`); códigos de exención `25X1` -> `20X1`. Buscar por esos códigos exige tolerar la confusión Z/2 y 5/0.
-- **Orden de lectura en tablas** (cabecera INFO de los cables): las columnas salen desordenadas.
-- **Texto espaciado** ("C O N F I D E N T I A L") se parte en letras sueltas.
+| Tipo de página | Acuerdo |
+|---|---|
+| Prosa limpia (informe, texto corrido) | 0,99 |
+| Cables con redacciones o ruido moderado | 0,90 - 0,95 |
+| Cables con tabla de distribución INFO o cabecera densa | 0,67 - 0,80 |
 
-Consecuencia para el uso: las preguntas sobre narrativa (quién, qué, dónde) son fiables; fechas-hora, códigos y tablas deben verificarse contra la imagen.
+Media de las 8: 0,89 (0,90 sin contar tokens con dígitos). Es una muestra pequeña, hecha por una sola lectura (Claude), no verificación humana independiente: indica el orden de magnitud, no una cifra certificada. Las páginas de la cola de visión (las peores) ya están tratadas aparte.
+
+Patrones de error (todos recurrentes, no aleatorios):
+- **Fechas-hora y códigos**: la "Z" final se lee "2" (`271749Z` -> `2717492`); `25X1` -> `20X1`. Buscar por esos códigos debe tolerar Z/2.
+- **Tablas y cabeceras**: columnas desordenadas (bloque INFO de los cables).
+- **Texto sobre sombreado gris** (redacciones parciales) y tachaduras: se pierde o sale basura.
+- **Caracteres cortados al borde** en escaneos recortados (`drugs` -> `jrugs`, `cross` -> `ross`).
+- **Texto espaciado** ("C O N F I D E N T I A L") se parte en letras.
+
+Consecuencia: las preguntas sobre narrativa (quién, qué, dónde) son fiables; fechas-hora, códigos, números de tabla y nombres en páginas degradadas deben verificarse contra la imagen.
