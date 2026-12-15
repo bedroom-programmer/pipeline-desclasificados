@@ -1,9 +1,9 @@
 """Genera registros BORRADOR (ai_draft) desde el OCR por página, con un modelo y prompt versionados.
 
-  export ANTHROPIC_API_KEY=...
-  python generar_registros.py DOC_ID [DOC_ID ...] [--modelo MODELO] [--out data/borradores]
+  # configurar clave: ver llm.py (Anthropic u OpenAI)
+  python generar_registros.py DOC_ID [DOC_ID ...] [--backend anthropic|openai] [--modelo MODELO] [--out data/borradores]
 
-Envía a la API de Anthropic el texto OCR del documento (contenido ya público, pero
+Envía a la API elegida el texto OCR del documento (contenido ya público, pero
 se transmite a un servicio externo: confirme que desea hacerlo). Cada borrador se
 valida contra schemas/document.schema.json y las citas se comprueban contra el OCR;
 las que no aparecen se descartan y se anotan. Escribe también un archivo .meta.json
@@ -48,18 +48,19 @@ def filtrar_citas(draft: dict, pages: dict[int, str]) -> tuple[dict, list]:
     return {**draft, "key_quotes": ok}, descartadas
 
 
-def generar(doc_id, modelo, cliente):
+def generar(doc_id, modelo, backend=None):
+    import llm
     pages = texto_documento(doc_id)
     cuerpo = "\n\n".join(f"=== PÁGINA {n} ===\n{t}" for n, t in pages.items())
-    r = cliente.messages.create(model=modelo, max_tokens=4000, system=SISTEMA,
-                                messages=[{"role": "user", "content": cuerpo}])
-    texto = "".join(b.text for b in r.content if b.type == "text")
+    b = llm.elegir_backend(backend)
+    modelo = modelo or llm.estado()[b]["modelo"]
+    texto = llm.completar(cuerpo, backend=b, modelo=modelo, sistema=SISTEMA, max_tokens=4000)
     m = re.search(r"\{.*\}", texto, re.S)
     if not m:
         raise ValueError("Respuesta sin JSON")
     draft, descartadas = filtrar_citas(json.loads(m[0]), pages)
     draft.update(doc_id=doc_id, verification_status="ai_draft")
-    meta = dict(doc_id=doc_id, modelo=modelo, prompt_version=PROMPT_VERSION,
+    meta = dict(doc_id=doc_id, backend=b, modelo=modelo, prompt_version=PROMPT_VERSION,
                 prompt_sha256=hashlib.sha256(SISTEMA.encode()).hexdigest(),
                 fecha=datetime.now(timezone.utc).isoformat(timespec="seconds"), citas_descartadas=descartadas)
     return draft, meta
@@ -67,14 +68,12 @@ def generar(doc_id, modelo, cliente):
 
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    a.add_argument("doc_ids", nargs="+"); a.add_argument("--modelo", default="claude-sonnet-5-5")
+    a.add_argument("doc_ids", nargs="+"); a.add_argument("--modelo"); a.add_argument("--backend", choices=["anthropic", "openai"])
     a.add_argument("--out", type=Path, default=Path("data/borradores"))
     args = a.parse_args()
-    import anthropic  # pip install anthropic
-    cliente = anthropic.Anthropic()
     args.out.mkdir(parents=True, exist_ok=True)
     for d in args.doc_ids:
-        draft, meta = generar(d, args.modelo, cliente)
+        draft, meta = generar(d, args.modelo, args.backend)
         (args.out / f"{d}.json").write_text(json.dumps(draft, ensure_ascii=False, indent=2))
         (args.out / f"{d}.meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2))
         print(f"{d}: borrador escrito; {len(meta['citas_descartadas'])} citas descartadas")

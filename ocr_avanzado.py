@@ -21,6 +21,24 @@ ANOTACION = re.compile(r"\(b\)\(\d\)|\bUSC\b|^1\.4$|\b1\.4\s*\(|^424$|^[cd]\)", 
 PALABRA = re.compile(r"[^\W\d_]{3,}")
 
 
+def lista_tessdata(idioma: str) -> set[str]:
+    """Palabras válidas del propio modelo de Tesseract (eng, spa). Se cachea en results/vocab/."""
+    cache = Path("results/vocab") / f"{idioma}.txt"
+    if not cache.exists():
+        import shutil, os
+        origen = next((Path(d) / f"{idioma}.traineddata" for d in (os.environ.get("TESSDATA_PREFIX", ""), "/opt/homebrew/share/tessdata", "/usr/share/tesseract-ocr/5/tessdata", "/usr/share/tessdata") if d and (Path(d) / f"{idioma}.traineddata").exists()), None)
+        if origen is None or not shutil.which("dawg2wordlist"):
+            return set()
+        with tempfile.TemporaryDirectory() as t:
+            shutil.copy(origen, Path(t) / f"{idioma}.traineddata")
+            subprocess.run(["combine_tessdata", "-u", f"{t}/{idioma}.traineddata", f"{t}/{idioma}."], capture_output=True)
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            r = subprocess.run(["dawg2wordlist", f"{t}/{idioma}.lstm-unicharset", f"{t}/{idioma}.lstm-word-dawg", str(cache)], capture_output=True)
+            if r.returncode or not cache.exists():
+                return set()
+    return {unicodedata.normalize("NFC", w).lower() for w in cache.read_text(errors="ignore").split() if len(w) >= 3}
+
+
 def vocabulario(min_docs: int = 2, min_cuenta: int = 3) -> set[str]:
     cuenta, docs = Counter(), {}
     for p in OCR.glob("*/p*.json"):
@@ -32,6 +50,8 @@ def vocabulario(min_docs: int = 2, min_cuenta: int = 3) -> set[str]:
         for w in PALABRA.findall(r["texto"].lower()):
             cuenta[w] += 1
     vocab = {w for w, c in cuenta.items() if c >= min_cuenta and len(docs[w]) >= min_docs}
+    for idioma in ("eng", "spa"):
+        vocab |= lista_tessdata(idioma)
     d = Path("/usr/share/dict/words")
     if d.exists():
         vocab |= {w.lower() for w in d.read_text(errors="ignore").split() if len(w) >= 3}
@@ -40,7 +60,7 @@ def vocabulario(min_docs: int = 2, min_cuenta: int = 3) -> set[str]:
 
 def puntaje(texto: str, vocab: set[str]) -> tuple[float, int]:
     """(fracción de palabras reconocidas, número de palabras). Elegimos por palabras reconocidas."""
-    ws = PALABRA.findall(texto.lower())
+    ws = [w for w in PALABRA.findall(texto.lower()) if len(w) >= 4]  # las de 3 letras acierten por azar
     return (round(sum(w in vocab for w in ws) / len(ws), 3), len(ws)) if ws else (0.0, 0)
 
 

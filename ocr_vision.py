@@ -5,7 +5,7 @@ Flujo (tres pasos; los dos primeros son locales):
        Elige páginas con baja proporción de palabras reconocidas y guarda su imagen
        en results/ocr-vision/cola/ junto con INSTRUCCIONES.md y cola.csv.
   2. Transcribir cada imagen con un modelo de visión, de una de estas formas:
-       a) python ocr_vision.py ejecutar --backend anthropic|openai   (requiere clave de API)
+       a) python ocr_vision.py ejecutar [--backend anthropic|openai]   (ver llm.py para configurar la clave)
        b) A mano o con un agente (p. ej. Claude Code): leer cada imagen y escribir
           results/ocr-vision/respuestas/<doc_id>/pNNNN.txt siguiendo INSTRUCCIONES.md.
   3. python ocr_vision.py importar
@@ -82,31 +82,18 @@ def pendientes():
                 yield r
 
 
-def transcribir(backend: str, modelo: str, imagen: Path) -> str:
-    datos = base64.standard_b64encode(imagen.read_bytes()).decode()
-    if backend == "anthropic":
-        import anthropic
-        r = anthropic.Anthropic().messages.create(model=modelo, max_tokens=8000, messages=[{"role": "user", "content": [
-            {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": datos}}, {"type": "text", "text": PROMPT}]}])
-        return "".join(b.text for b in r.content if b.type == "text")
-    if backend == "openai":
-        import openai
-        r = openai.OpenAI().chat.completions.create(model=modelo, messages=[{"role": "user", "content": [
-            {"type": "image_url", "image_url": {"url": "data:image/png;base64," + datos}}, {"type": "text", "text": PROMPT}]}])
-        return r.choices[0].message.content
-    raise ValueError("backend desconocido")
-
-
 def ejecutar(backend, modelo):
-    defecto = {"anthropic": "claude-sonnet-5-5", "openai": "gpt-4o"}
-    modelo = modelo or defecto[backend]
+    import llm
+    b = llm.elegir_backend(backend)
+    modelo = modelo or llm.estado()[b]["modelo"]
     n = 0
     for r in pendientes():
-        t = transcribir(backend, modelo, Path(r["imagen"]))
+        t = llm.completar(PROMPT, backend=b, modelo=modelo, imagen=Path(r["imagen"]))
         dest = RESP / r["doc_id"] / f"p{int(r['pagina']):04d}.txt"
         dest.parent.mkdir(parents=True, exist_ok=True); dest.write_text(t, encoding="utf-8")
-        (dest.with_suffix(".meta")).write_text(json.dumps(dict(backend=backend, modelo=modelo, prompt_sha256=hashlib.sha256(PROMPT.encode()).hexdigest())))
+        dest.with_suffix(".meta").write_text(json.dumps(dict(backend=b, modelo=modelo, prompt_sha256=hashlib.sha256(PROMPT.encode()).hexdigest())))
         n += 1
+        print(f"{r['doc_id']} p.{r['pagina']} ok", flush=True)
     print(f"{n} transcripciones escritas")
 
 
@@ -133,7 +120,7 @@ if __name__ == "__main__":
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     s = a.add_subparsers(dest="cmd", required=True)
     p = s.add_parser("preparar"); p.add_argument("--umbral", type=float, default=0.80); p.add_argument("--min-palabras", type=int, default=30)
-    e = s.add_parser("ejecutar"); e.add_argument("--backend", required=True, choices=["anthropic", "openai"]); e.add_argument("--modelo")
+    e = s.add_parser("ejecutar"); e.add_argument("--backend", choices=["anthropic", "openai"], help="Por defecto: LLM_BACKEND o el primero con clave (ver llm.py)"); e.add_argument("--modelo")
     s.add_parser("importar")
     args = a.parse_args()
     if args.cmd == "preparar": preparar(args.umbral, args.min_palabras)
