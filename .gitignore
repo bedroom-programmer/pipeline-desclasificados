@@ -240,3 +240,5 @@ private-data/
 /b00*_records_revisados.json
 /muestra_validacion_ocr.csv
 /references.json
+/data/revisiones.jsonl
+/data/borradores/

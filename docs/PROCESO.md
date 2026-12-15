@@ -9,10 +9,10 @@ Objetivo: convertir documentos desclasificados sobre Colombia en datos consultab
 | 1 | Descubrir y descargar PDF por lote | `gestionar_lotes.py`, `scrapers/` | Funciona; cubierto parcialmente por pruebas |
 | 2 | Organizar y deduplicar (SHA-256) | `gestionar_lotes.py` | Funciona |
 | 3 | Extraer texto (nativo y OCR) | `ocr/`, `extract.py`, `ocr_*.py` | `ocr_tesseract.py` ejecutado en las 862 páginas (Tesseract 5.5.5, eng+spa, 300 dpi, sin errores); precisión no evaluada; 16 páginas con texto escaso |
-| 4 | Generar registro JSON (resumen, entidades, temas, citas) | **No automatizado en este repositorio** | Los 100 registros se produjeron fuera del código, como borradores `ai_draft` |
+| 4 | Generar registro JSON (resumen, entidades, temas, citas) | `generar_registros.py` | Escrito y probado solo en sus partes locales; **no ejecutado contra la API**. Descarta citas que no aparecen literalmente en el OCR. Los 100 registros actuales se produjeron fuera del código |
 | 5 | Validar contra esquema y auditar | `auditar_corpus.py`, `schemas/` | Funciona (estructural) |
 | 6 | Contrastar citas con el texto | `auditar_ocr.py`, `comparar_ocr.py` | 64 de 96 coinciden; 32 pendientes |
-| 7 | Revisión humana (`ai_draft` → `human_verified`) | `schemas/review.py` | Sin interfaz utilizable; 0 verificados |
+| 7 | Revisión humana | `revisar.py` (`pendientes`, `ver`, `verificar`, `rechazar`) | Funciona por línea de comandos; registro de auditoría en `data/revisiones.jsonl`; 0 documentos verificados |
 | 8 | Consultar el texto | `indexar_texto.py` | Índice de búsqueda por página (SQLite FTS5); falta dataset consolidado |
 
 ## Comando único
@@ -37,12 +37,12 @@ El gestor puede modificar archivos y usar la red: respaldar antes y usar `--simu
 
 ## Qué no es robusto todavía (brechas para "a prueba de errores")
 
-1. **Etapa 4 sin código.** Falta un paso reproducible que, desde el texto OCR, genere el registro con un modelo y prompt versionados.
+1. **Etapa 4 sin ejecutar.** `generar_registros.py` existe pero necesita clave de API y no se ha probado con el servicio real.
 2. ~~Texto completo por página~~ Hecho en local (`results/ocr-tesseract`, con hash por página). Falta evaluar su precisión y revisar las 16 páginas de texto escaso.
-3. **Comando único parcial** (`procesar.py`: OCR, índice, informe). Falta integrar descarga, auditoría y registros; `ocr_tesseract.py` aún exige exactamente 100 documentos y 862 páginas, y debe aceptar cualquier cantidad antes de procesar lotes nuevos.
+3. **Comando único parcial** (`procesar.py`: OCR, índice, informe). Falta integrar descarga, auditoría y registros; `ocr_tesseract.py` ya acepta cualquier cantidad de documentos (`--esperados N` opcional).
 4. **Pruebas insuficientes.** No cubren todas las rutas del gestor ni del auditor; tampoco Docker, clonación limpia ni reconstrucción desde cero.
 5. **Control de calidad por página básico** (`results/revision_paginas.csv`). Falta afinarlo y evaluar el OCR contra transcripciones humanas.
-6. **Revisión humana sin flujo.** Falta una interfaz simple y registro de quién verificó qué.
+6. **Revisión humana: solo línea de comandos.** Quien verifique debe comparar con el PDF; una verificación se invalida si el registro cambia.
 7. **Consulta básica hecha** (`python indexar_texto.py --buscar "término"`). Falta una interfaz de preguntas.
 8. **Derechos de redistribución** sin decidir (decisión del dueño del repositorio).
 

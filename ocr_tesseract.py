@@ -6,7 +6,7 @@ def digest(p):
     with p.open('rb') as f: return hashlib.file_digest(f,'sha256').hexdigest()
 
 def main():
-    a=argparse.ArgumentParser(); a.add_argument('--workers',type=int,default=4); a.add_argument('--root',type=Path,default=Path('data/pdfs')); a.add_argument('--out',type=Path,default=Path('results/ocr-tesseract')); args=a.parse_args()
+    a=argparse.ArgumentParser(); a.add_argument('--workers',type=int,default=4); a.add_argument('--root',type=Path,default=Path('data/pdfs')); a.add_argument('--out',type=Path,default=Path('results/ocr-tesseract')); a.add_argument('--esperados',type=int,help='Si se indica, falla si el número de documentos difiere'); args=a.parse_args()
     version=subprocess.check_output(['tesseract','--version'],text=True).splitlines()[0]
     langs=subprocess.check_output(['tesseract','--list-langs'],text=True); assert {'eng','spa'} <= set(langs.splitlines())
     args.out.mkdir(parents=True,exist_ok=True); jobs=[]; ids=set()
@@ -17,7 +17,8 @@ def main():
             ids.add(r['doc_id'])
             with pymupdf.open(p) as d:
                 for i in range(len(d)): jobs.append((p,r['doc_id'],h,i))
-    if len(ids)!=100 or len(jobs)!=862: raise ValueError(f'Inventario inesperado: {len(ids)}, {len(jobs)}')
+    if not jobs: raise ValueError('Sin PDF que procesar')
+    if args.esperados is not None and len(ids)!=args.esperados: raise ValueError(f'Se esperaban {args.esperados} documentos y hay {len(ids)}')
     def run(job):
         p,id,h,i=job; folder=args.out/id; folder.mkdir(exist_ok=True); target=folder/f'p{i+1:04d}.json'
         meta=dict(doc_id=id,pagina=i+1,sha256=h,motor=version,dpi=300,idiomas='eng+spa',psm=3)

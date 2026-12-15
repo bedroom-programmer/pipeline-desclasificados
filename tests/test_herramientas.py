@@ -1,0 +1,50 @@
+import json, tempfile, unittest
+from pathlib import Path
+import revisar, generar_registros as g, procesar, indexar_texto
+
+
+class Revision(unittest.TestCase):
+    def setUp(self):
+        self.d = Path(tempfile.mkdtemp())
+        self.rec = self.d / "r.json"; self.log = self.d / "log.jsonl"
+        self.rec.write_text(json.dumps([{"doc_id": "a", "title_es": "t"}]))
+
+    def test_verificacion_y_obsolescencia(self):
+        r = revisar.cargar(self.rec)["a"]
+        self.assertEqual(revisar.estado(r, {}), "pendiente")
+        revisar.registrar("a", "verificado", "ana", records=self.rec, log=self.log)
+        self.assertEqual(revisar.estado(r, revisar.decisiones(self.log)), "verificado")
+        cambiado = {**r, "title_es": "otro"}
+        self.assertEqual(revisar.estado(cambiado, revisar.decisiones(self.log)), "pendiente_obsoleta")
+
+    def test_validaciones(self):
+        with self.assertRaises(ValueError): revisar.registrar("a", "verificado", " ", records=self.rec, log=self.log)
+        with self.assertRaises(ValueError): revisar.registrar("a", "rechazado", "ana", records=self.rec, log=self.log)
+        with self.assertRaises(KeyError): revisar.registrar("zz", "verificado", "ana", records=self.rec, log=self.log)
+
+
+class Generacion(unittest.TestCase):
+    def test_citas_literales(self):
+        pages = {1: "The Army  executed nine people."}
+        d, bad = g.filtrar_citas({"key_quotes": [{"page": 1, "quote_en": "army executed NINE people"},
+                                                  {"page": 1, "quote_en": "invented"}, {"page": 2, "quote_en": "x"}]}, pages)
+        self.assertEqual(len(d["key_quotes"]), 1); self.assertEqual(len(bad), 2)
+
+
+class Calidad(unittest.TestCase):
+    def test_calidad(self):
+        self.assertEqual(procesar.calidad(""), (0.0, 0.0))
+        limpio, buenas = procesar.calidad("The army moved north today")
+        self.assertGreater(buenas, 0.8); self.assertGreater(limpio, 0.95)
+        self.assertLess(procesar.calidad("@#$ %^& ~~ ** || //")[1], 0.1)
+
+    def test_indice(self):
+        d = Path(tempfile.mkdtemp()); (d / "ocr" / "x").mkdir(parents=True)
+        (d / "ocr/x/p0001.json").write_text(json.dumps(dict(doc_id="x", pagina=1, sha256="h", estado="ok", caracteres=60, texto="Paramilitares en Urabá " * 3)))
+        indexar_texto.construir(d / "ocr", d / "i.sqlite")
+        import sqlite3
+        self.assertEqual(sqlite3.connect(d / "i.sqlite").execute("select count(*) from texto where texto match 'uraba'").fetchone()[0], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
