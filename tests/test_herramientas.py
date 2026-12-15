@@ -65,3 +65,17 @@ def test_verificar_entorno_sin_pdfs(tmp_path):
     import procesar
     problemas = procesar.verificar_entorno(tmp_path)
     assert any("No hay PDFs" in p for p in problemas)
+
+
+def test_busqueda_tolera_confusiones_z_2_y_5_0(tmp_path):
+    import indexar_texto as ix, json, sqlite3
+    d = tmp_path / "ocr" / "doc1"; d.mkdir(parents=True)
+    (d / "p0001.json").write_text(json.dumps({"doc_id": "doc1", "pagina": 1, "sha256": "x", "estado": "ok", "caracteres": 90,
+        "texto": "BOGOTA 11877 02 OF 05 2717492 exencion 20X1 y texto largo para pasar el minimo de caracteres"}))
+    db = tmp_path / "i.sqlite"
+    ix.construir(tmp_path / "ocr", db)
+    con = sqlite3.connect(db)
+    for consulta in ("271749Z", "2717492", "25X1", "20X1"):
+        n = con.execute("SELECT count(*) FROM texto WHERE texto MATCH ?", (ix.consulta_fts(consulta),)).fetchone()[0]
+        assert n == 1, consulta
+    assert con.execute("SELECT count(*) FROM texto WHERE texto MATCH ?", (ix.consulta_fts("999999"),)).fetchone()[0] == 0

@@ -87,3 +87,5 @@ Patrones de error (todos recurrentes, no aleatorios):
 - **Texto espaciado** ("C O N F I D E N T I A L") se parte en letras.
 
 Consecuencia: las preguntas sobre narrativa (quién, qué, dónde) son fiables; fechas-hora, códigos, números de tabla y nombres en páginas degradadas deben verificarse contra la imagen.
+
+**Búsqueda tolerante a confusiones de OCR.** `indexar_texto.py` guarda además una forma canónica de los códigos (Z->2, O/5/S->0, B->8, I/L->1; números puros exactos) en la columna `canon`. Buscar `271749Z` encuentra también `2717492`, y `25X1` encuentra `20X1`. Solo afecta a tokens que mezclan letras y dígitos, o a números de 5+ dígitos; las palabras se buscan exactas. Tras actualizar hay que reconstruir el índice (`python indexar_texto.py`).

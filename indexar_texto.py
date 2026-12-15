@@ -8,10 +8,43 @@ Cada resultado indica doc_id y página. Las páginas con poco texto se marcan
 `revisar=1`: el OCR puede haber fallado (página en blanco, tachada o manuscrita).
 El texto es OCR sin verificar; no es transcripción ni evidencia histórica verificada.
 """
-import argparse, json, sqlite3, sys
+import argparse, json, re, sqlite3, sys
 from pathlib import Path
 
 MIN_CARACTERES = 40
+
+
+_CONFUSOS = str.maketrans({"z": "2", "o": "0", "5": "0", "s": "0", "b": "8", "i": "1", "l": "1"})
+
+
+def canon(token: str) -> str | None:
+    """Forma canónica tolerante a confusiones típicas del OCR en códigos.
+
+    Solo para tokens con dígitos y letras (p. ej. `271749Z`, `25X1`); los números
+    puros y las palabras se comparan exactos. Z->2, O/5/S->0, B->8, I/L->1.
+    Devuelve None si el token no es un código.
+    """
+    t = token.lower()
+    if t.isdigit() or t.isalpha() or not t.isalnum():
+        # un código leído como solo dígitos (271749Z -> 2717492) se compara por el otro lado
+        return None
+    return t.translate(_CONFUSOS)
+
+
+def canon_digitos(token: str) -> str | None:
+    """Para un token solo de dígitos: su forma canónica si pudo ser un código mal leído."""
+    t = token.lower()
+    return t.translate(_CONFUSOS) if t.isdigit() and len(t) >= 5 else None
+
+
+def tokens_canonicos(texto: str) -> str:
+    """Tokens canónicos del texto, para la columna `canon` del índice."""
+    out = []
+    for t in re.findall(r"[^\W_]+", texto.lower()):
+        c = canon(t) or canon_digitos(t)
+        if c:
+            out.append("k" + c)
+    return " ".join(out)
 
 
 def paginas(fuentes: list[Path]) -> list[Path]:
@@ -33,7 +66,7 @@ def construir(ocr, db: Path) -> None:
     tmp.unlink(missing_ok=True)
     con = sqlite3.connect(tmp)
     con.execute("CREATE TABLE paginas(doc_id, pagina INT, sha256, caracteres INT, revisar INT, estado, motor, confianza)")
-    con.execute("CREATE VIRTUAL TABLE texto USING fts5(doc_id UNINDEXED, pagina UNINDEXED, contenido, tokenize='unicode61 remove_diacritics 2')")
+    con.execute("CREATE VIRTUAL TABLE texto USING fts5(doc_id UNINDEXED, pagina UNINDEXED, contenido, canon, tokenize='unicode61 remove_diacritics 2')")
     for p in pages:
         r = json.loads(p.read_text())
         ok = r.get("estado") == "ok"
@@ -41,7 +74,7 @@ def construir(ocr, db: Path) -> None:
         revisar = int(not ok or chars < MIN_CARACTERES)
         con.execute("INSERT INTO paginas VALUES(?,?,?,?,?,?,?,?)", (r["doc_id"], r["pagina"], r["sha256"], chars, revisar, r.get("estado"), r.get("motor", "tesseract"), r.get("confianza")))
         if ok:
-            con.execute("INSERT INTO texto VALUES(?,?,?)", (r["doc_id"], r["pagina"], r["texto"]))
+            con.execute("INSERT INTO texto VALUES(?,?,?,?)", (r["doc_id"], r["pagina"], r["texto"], tokens_canonicos(r["texto"])))
     con.commit()
     n, rev = con.execute("SELECT count(*), sum(revisar) FROM paginas").fetchone()
     con.close()
@@ -49,9 +82,19 @@ def construir(ocr, db: Path) -> None:
     print(f"{n} páginas indexadas; {rev} marcadas para revisión")
 
 
+def consulta_fts(consulta: str) -> str:
+    """Cada término exacto; si parece un código/número largo, también su forma canónica."""
+    partes = []
+    for t in consulta.split():
+        t = t.replace('"', "")
+        c = canon(t) or canon_digitos(t)
+        partes.append(f'(contenido:"{t}" OR canon:"k{c}")' if c else f'contenido:"{t}"')
+    return " ".join(partes)
+
+
 def buscar(db: Path, consulta: str, limite: int = 15) -> None:
     con = sqlite3.connect(db)
-    q = " ".join(f'"{t}"' for t in consulta.split())
+    q = consulta_fts(consulta)
     for doc, pag, frag in con.execute(
         "SELECT doc_id, pagina, snippet(texto, 2, '[', ']', ' … ', 18) FROM texto WHERE texto MATCH ? ORDER BY rank LIMIT ?",
         (q, limite),
