@@ -41,7 +41,8 @@ El gestor puede modificar archivos y usar la red: respaldar antes y usar `--simu
 2. ~~Texto completo por página~~ Hecho en local (`results/ocr-tesseract`, con hash por página). Falta evaluar su precisión y revisar las 16 páginas de texto escaso.
 3. **Comando único parcial** (`procesar.py`: OCR, índice, informe). Falta integrar descarga, auditoría y registros; `ocr_tesseract.py` ya acepta cualquier cantidad de documentos (`--esperados N` opcional).
 4. **Pruebas insuficientes.** No cubren todas las rutas del gestor ni del auditor; tampoco Docker, clonación limpia ni reconstrucción desde cero.
-5. **Control de calidad por página básico** (`results/revision_paginas.csv`). Falta afinarlo y evaluar el OCR contra transcripciones humanas.
+5. **Evaluación aproximada del OCR (sin referencia humana).** Frente a la capa de texto incrustada (596 páginas), la coincidencia de palabras tiene mediana 0,91 y 87 páginas quedan bajo 0,6; la capa nativa suele ser OCR ruidoso del archivo de origen, así que no es verdad de referencia. Tesseract vs EasyOCR: 845 de 862 páginas con texto suficiente en ambos; 177 de prioridad alta (`results/ocr-comparacion/`). Sigue sin CER/WER certificable.
+5b. **Control de calidad por página básico** (`results/revision_paginas.csv`). Falta afinarlo y evaluar el OCR contra transcripciones humanas.
 6. **Revisión humana: solo línea de comandos.** Quien verifique debe comparar con el PDF; una verificación se invalida si el registro cambia.
 7. **Consulta básica hecha** (`python indexar_texto.py --buscar "término"`). Falta una interfaz de preguntas.
 8. **Derechos de redistribución** sin decidir (decisión del dueño del repositorio).
