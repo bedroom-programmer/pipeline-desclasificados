@@ -104,3 +104,23 @@ def test_duplicados_agrupa_documentos_casi_identicos():
     docs = {"a": base, "b": base | {"extrapalabra"}, "c": {f"otrotexto{chr(97 + i)}{chr(97 + j)}" for i in range(9) for j in range(12)}}
     pares, gr = duplicados.grupos(docs, 0.6)
     assert gr == [["a", "b"]] and pares[0][1:] == ("a", "b")
+
+
+def test_localizar_cita_literal_parecida_y_ausente():
+    import revisar
+    pagina = "Relleno. " * 100 + "THE NINE WERE EXECUTED\nBY THE ARMY, and then dressed." + " Cola." * 100
+    parte, frag = revisar.localizar("the nine were executed by the army", pagina)
+    assert parte == 1.0 and ">>THE NINE WERE EXECUTED BY THE ARMY<<" in frag
+    parte, _ = revisar.localizar("the nine were executed by the army", pagina.replace("EXECUTED", "EXECUTFD"))
+    assert 0.8 <= parte < 1.0
+    assert revisar.localizar("bananas were exported to Europe last winter", pagina)[0] < 0.5
+
+
+def test_mejor_fuente_elige_el_ocr_que_contiene_la_cita(tmp_path):
+    import revisar, json
+    for nombre, texto in (("vision", "nada que ver aqui"), ("tess", "clear case of army complicity")):
+        d = tmp_path / nombre / "doc"; d.mkdir(parents=True)
+        (d / "p0002.json").write_text(json.dumps({"texto": texto}))
+    parte, _, fuente = revisar.mejor_fuente("doc", 2, "clear case of army complicity", [tmp_path / "vision", tmp_path / "tess"])
+    assert parte == 1.0 and fuente == "tess"
+    assert revisar.mejor_fuente("doc", 9, "x", [tmp_path / "vision"])[2] == "sin OCR"

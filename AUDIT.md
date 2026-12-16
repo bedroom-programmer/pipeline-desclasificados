@@ -16,7 +16,7 @@ Fecha: 2026-12-14. Alcance: corpus local y pruebas del código en macOS ARM64, P
 | Total | 100 | 100 | 0 |
 
 - 862 páginas; cero errores estructurales y conflictos reportados.
-- 96 citas: 64 coincidencias con texto extraíble, 32 pendientes de contraste OCR/visual.
+- 96 citas: 64 coincidencias con texto extraíble, 32 pendientes de contraste OCR/visual (estado de ese momento; el contraste posterior está en docs/PROCESO.md).
 - 100 registros `ai_draft`; cero `human_verified`.
 - Seis copias binarias redundantes en b001 comprobadas por SHA-256 y respaldadas fuera del repositorio. Los seis PDF oficiales permanecen.
 - Cinco registros de b007 recuperados mediante v014 tras no incorporarse v012.

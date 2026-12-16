@@ -11,7 +11,7 @@ Objetivo: convertir documentos desclasificados sobre Colombia en datos consultab
 | 3 | Extraer texto (nativo y OCR) | `ocr/`, `extract.py`, `ocr_*.py` | `ocr_tesseract.py` ejecutado en las 862 páginas (Tesseract 5.5.5, eng+spa, 300 dpi, sin errores); precisión no evaluada; 16 páginas con texto escaso |
 | 4 | Generar registro JSON (resumen, entidades, temas, citas) | `generar_registros.py` | Escrito y probado solo en sus partes locales; **no ejecutado contra la API**. Descarta citas que no aparecen literalmente en el OCR. Los 100 registros actuales se produjeron fuera del código |
 | 5 | Validar contra esquema y auditar | `auditar_corpus.py`, `schemas/` | Funciona (estructural) |
-| 6 | Contrastar citas con el texto | `auditar_ocr.py` | 64 de 96 coinciden; 32 pendientes |
+| 6 | Contrastar citas con el texto | `auditar_ocr.py` | Con el OCR propio (`revisar.py`): 92 de 96 literales, 3 con errores menores de OCR y 1 que el OCR omitió y se confirmó leyendo la imagen |
 | 7 | Revisión humana | `revisar.py` (`pendientes`, `ver`, `verificar`, `rechazar`) | Funciona por línea de comandos; registro de auditoría en `data/revisiones.jsonl`; 0 documentos verificados |
 | 8 | Consultar el texto | `indexar_texto.py`, `preguntar.py` | Índice por página (SQLite FTS5); `preguntar.py` acepta preguntas en español y devuelve páginas con cita; falta dataset consolidado |
 
@@ -100,3 +100,10 @@ Se retiraron scripts experimentales sin uso que dependían de librerías no decl
 
 - `python barrido.py` recorre 12 temas (masacres, paramilitares, vínculos fuerza pública–paramilitares, narcotráfico, corrupción, derechos humanos, guerrilla, pagos de empresas, ayuda de EE.UU., operaciones psicológicas, secuestro, golpe) y escribe `results/barrido_tematico.md` con recuentos y pasajes citados. Es una guía de lectura: una coincidencia no es una afirmación del documento sobre el tema.
 - `python duplicados.py` detecta documentos casi idénticos con hash distinto. **Hallazgo:** los 100 documentos contienen 15 grupos de casi duplicados, es decir ~81 documentos distintos. La deduplicación por SHA-256 (etapa 2) solo une archivos idénticos byte a byte; los recuentos por documento están inflados hasta que se decida qué hacer con los duplicados. El script solo informa, no borra.
+
+
+## Revisión de un registro
+
+`python revisar.py ver DOC_ID --abrir` muestra el registro, cada cita entre `>> <<` dentro de su página (usando la mejor de las fuentes de OCR), indica si la coincidencia es literal, parecida o no encontrada, y abre las páginas citadas como imagen. Que una cita exista en la página no verifica el resumen, las entidades ni la traducción: eso lo decide la persona con `verificar` o `rechazar`.
+
+Contraste de las 96 citas (15-12-2026): 92 literales; 3 difieren por errores de OCR (`GURBRRILLA`, `HOREST`, `IM`/`BEER`); 1 (`nsarchive-ebb778-20010312`, p.2) está sobre sombreado y Tesseract no la leyó: está en la imagen. Sustituye el recuento anterior de 64 de 96.
