@@ -95,3 +95,8 @@ Consecuencia: las preguntas sobre narrativa (quién, qué, dónde) son fiables; 
 ## Mantenimiento del repositorio
 
 Se retiraron scripts experimentales sin uso que dependían de librerías no declaradas en `requirements.txt` (OpenCV, EasyOCR, torch, scikit-image) y no se podían ejecutar desde un clon limpio: `benchmark_corpus.py`, `benchmark_despeckling.py`, `benchmark_preprocesamiento.py`, `benchmark_integral_ocr.py`, `ocr_easyocr.py` y `comparar_ocr.py` (comparaba contra los resultados de EasyOCR). Siguen en el historial de Git. La comparación Tesseract/EasyOCR citada arriba fue un experimento puntual; el adaptador EasyOCR de `ocr/adapters.py` y `benchmark.py` se conservan.
+
+## Barrido temático y duplicados
+
+- `python barrido.py` recorre 12 temas (masacres, paramilitares, vínculos fuerza pública–paramilitares, narcotráfico, corrupción, derechos humanos, guerrilla, pagos de empresas, ayuda de EE.UU., operaciones psicológicas, secuestro, golpe) y escribe `results/barrido_tematico.md` con recuentos y pasajes citados. Es una guía de lectura: una coincidencia no es una afirmación del documento sobre el tema.
+- `python duplicados.py` detecta documentos casi idénticos con hash distinto. **Hallazgo:** los 100 documentos contienen 15 grupos de casi duplicados, es decir ~81 documentos distintos. La deduplicación por SHA-256 (etapa 2) solo une archivos idénticos byte a byte; los recuentos por documento están inflados hasta que se decida qué hacer con los duplicados. El script solo informa, no borra.

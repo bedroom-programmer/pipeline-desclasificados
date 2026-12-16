@@ -96,3 +96,11 @@ def test_preguntar_expande_espanol_a_ingles_y_cita(tmp_path):
     assert preguntar.buscar(db, "sobornos a jueces")[0]["doc_id"] == "docA"
     assert preguntar.buscar(db, "paramilitares", doc="docB") == []
     assert preguntar.terminos("¿Qué dicen los cables sobre Urabá?") == ["uraba"]
+
+
+def test_duplicados_agrupa_documentos_casi_identicos():
+    import duplicados
+    base = {f"palabra{chr(97 + i)}{chr(97 + j)}" for i in range(9) for j in range(12)}
+    docs = {"a": base, "b": base | {"extrapalabra"}, "c": {f"otrotexto{chr(97 + i)}{chr(97 + j)}" for i in range(9) for j in range(12)}}
+    pares, gr = duplicados.grupos(docs, 0.6)
+    assert gr == [["a", "b"]] and pares[0][1:] == ("a", "b")

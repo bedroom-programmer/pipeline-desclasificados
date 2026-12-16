@@ -53,8 +53,11 @@ def raiz(p: str) -> str:
     return p[:-2] if len(p) >= 8 else p[:-1] if len(p) >= 6 else p
 
 
-def consulta_fts(pregunta: str) -> str | None:
-    """Consulta FTS5: cada término de la pregunta OR sus equivalentes en inglés, por prefijo."""
+def consulta_fts(pregunta: str, todos: bool = False) -> str | None:
+    """Consulta FTS5: cada término OR sus equivalentes en inglés, por prefijo.
+
+    Entre términos distintos es OR (más recuperación); con todos=True es AND (más precisión).
+    """
     grupos = []
     for t in terminos(pregunta):
         variantes = {raiz(t)}
@@ -62,11 +65,11 @@ def consulta_fts(pregunta: str) -> str | None:
             if t.startswith(clave[:max(5, len(clave) - 2)]):
                 variantes.update(raiz(x) for x in ingles)
         grupos.append(" OR ".join(f'contenido:"{v}"*' if v.isalpha() else f'contenido:"{v}"' for v in sorted(variantes)))
-    return " OR ".join(f"({g})" for g in grupos) if grupos else None
+    return (" AND " if todos else " OR ").join(f"({g})" for g in grupos) if grupos else None
 
 
-def buscar(db: Path, pregunta: str, maximo: int = 10, doc: str | None = None) -> list[dict]:
-    q = consulta_fts(pregunta)
+def buscar(db: Path, pregunta: str, maximo: int = 10, doc: str | None = None, todos: bool = False) -> list[dict]:
+    q = consulta_fts(pregunta, todos)
     if not q:
         return []
     con = sqlite3.connect(db)
@@ -95,12 +98,13 @@ def main(argv=None) -> None:
     a.add_argument("pregunta")
     a.add_argument("--max", type=int, default=10, help="páginas a mostrar (10)")
     a.add_argument("--doc", help="limitar a un doc_id")
+    a.add_argument("--todos", action="store_true", help="exigir todos los términos en la página (más preciso)")
     a.add_argument("--contexto", action="store_true", help="imprimir el texto completo de cada página")
     a.add_argument("--db", type=Path, default=DB)
     args = a.parse_args(argv)
     if not args.db.exists():
         sys.exit(f"No existe el índice {args.db}. Crearlo con: python procesar.py (o python indexar_texto.py).")
-    res = buscar(args.db, args.pregunta, args.max, args.doc)
+    res = buscar(args.db, args.pregunta, args.max, args.doc, args.todos)
     if not res:
         sys.exit("Sin resultados. Probar con otras palabras (los textos están en inglés) o menos términos.")
     print(f"{len(res)} páginas relevantes para: {args.pregunta}\n")
