@@ -4,7 +4,7 @@ Proyecto experimental, no apto para producción ni publicación automática de e
 
 ## Estado al 14 de diciembre de 2026
 
-El gestor de lotes v005 permitió construir un corpus local de 100 PDF únicos y 100 registros JSON en siete lotes (862 páginas). La auditoría estructural local fue aprobada sin errores; Las 96 citas se localizaron en su página (92 literales en el OCR, 4 con diferencias de OCR; ver docs/PROCESO.md); eso no verifica resúmenes ni traducciones. Todos los registros son borradores `ai_draft`; ninguno tiene verificación humana. Véase [AUDIT.md](AUDIT.md) y [CHANGELOG.md](CHANGELOG.md).
+El gestor de lotes v005 permitió construir un corpus local de 100 PDF únicos y 100 registros JSON en siete lotes (862 páginas). La auditoría estructural local fue aprobada sin errores; las 96 citas se localizaron en su página (92 literales en el OCR, 4 con diferencias de OCR; ver docs/PROCESO.md); eso no verifica resúmenes ni traducciones. Todos los registros son borradores `ai_draft`; ninguno tiene verificación humana. Véase [AUDIT.md](AUDIT.md) y [CHANGELOG.md](CHANGELOG.md).
 
 ## Instalación y pruebas del código
 
