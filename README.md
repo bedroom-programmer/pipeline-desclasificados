@@ -16,7 +16,9 @@ python -m pip check
 python -m pytest tests/ -q
 ```
 
-Validado localmente en macOS ARM64 con Python 3.13.18: 19 pruebas aprobadas, cinco advertencias de deprecación SWIG. No se ha validado una clonación remota ni la ejecución completa de Docker/OCR en ese entorno limpio.
+Validado en macOS ARM64 con Python 3.13: 28 pruebas aprobadas (cinco advertencias de deprecación SWIG), también en un clon limpio de la rama. Sin los PDF ni los registros (no van en Git) `procesar.py` y `revisar.py` lo indican con un mensaje claro.
+
+Para consultar el contenido: `python preguntar.py "¿qué dicen sobre ...?"` (ver `docs/PROCESO.md`). No se ha validado una clonación remota ni la ejecución completa de Docker/OCR en ese entorno limpio.
 
 ## Gestor de lotes y auditoría local
 

@@ -11,9 +11,9 @@ Objetivo: convertir documentos desclasificados sobre Colombia en datos consultab
 | 3 | Extraer texto (nativo y OCR) | `ocr/`, `extract.py`, `ocr_*.py` | `ocr_tesseract.py` ejecutado en las 862 páginas (Tesseract 5.5.5, eng+spa, 300 dpi, sin errores); precisión no evaluada; 16 páginas con texto escaso |
 | 4 | Generar registro JSON (resumen, entidades, temas, citas) | `generar_registros.py` | Escrito y probado solo en sus partes locales; **no ejecutado contra la API**. Descarta citas que no aparecen literalmente en el OCR. Los 100 registros actuales se produjeron fuera del código |
 | 5 | Validar contra esquema y auditar | `auditar_corpus.py`, `schemas/` | Funciona (estructural) |
-| 6 | Contrastar citas con el texto | `auditar_ocr.py`, `comparar_ocr.py` | 64 de 96 coinciden; 32 pendientes |
+| 6 | Contrastar citas con el texto | `auditar_ocr.py` | 64 de 96 coinciden; 32 pendientes |
 | 7 | Revisión humana | `revisar.py` (`pendientes`, `ver`, `verificar`, `rechazar`) | Funciona por línea de comandos; registro de auditoría en `data/revisiones.jsonl`; 0 documentos verificados |
-| 8 | Consultar el texto | `indexar_texto.py` | Índice de búsqueda por página (SQLite FTS5); falta dataset consolidado |
+| 8 | Consultar el texto | `indexar_texto.py`, `preguntar.py` | Índice por página (SQLite FTS5); `preguntar.py` acepta preguntas en español y devuelve páginas con cita; falta dataset consolidado |
 
 ## Páginas de mala calidad: qué se probó y qué funciona
 
@@ -27,7 +27,8 @@ Objetivo: convertir documentos desclasificados sobre Colombia en datos consultab
 
 ```sh
 .venv/bin/python procesar.py      # OCR -> índice -> results/revision_paginas.csv
-.venv/bin/python indexar_texto.py --buscar "término"
+.venv/bin/python indexar_texto.py --buscar "término"      # búsqueda literal
+.venv/bin/python preguntar.py "¿qué dicen sobre Mapiripán?"   # pregunta en español, con cita (--contexto: texto completo)
 ```
 
 Reanudable. El informe marca 35 de 862 páginas para revisión humana (16 con texto escaso, 19 con posible ruido). La heurística de ruido es simple y no detecta todos los errores de OCR.
@@ -89,3 +90,8 @@ Patrones de error (todos recurrentes, no aleatorios):
 Consecuencia: las preguntas sobre narrativa (quién, qué, dónde) son fiables; fechas-hora, códigos, números de tabla y nombres en páginas degradadas deben verificarse contra la imagen.
 
 **Búsqueda tolerante a confusiones de OCR.** `indexar_texto.py` guarda además una forma canónica de los códigos (Z->2, O/5/S->0, B->8, I/L->1; números puros exactos) en la columna `canon`. Buscar `271749Z` encuentra también `2717492`, y `25X1` encuentra `20X1`. Solo afecta a tokens que mezclan letras y dígitos, o a números de 5+ dígitos; las palabras se buscan exactas. Tras actualizar hay que reconstruir el índice (`python indexar_texto.py`).
+
+
+## Mantenimiento del repositorio
+
+Se retiraron scripts experimentales sin uso que dependían de librerías no declaradas en `requirements.txt` (OpenCV, EasyOCR, torch, scikit-image) y no se podían ejecutar desde un clon limpio: `benchmark_corpus.py`, `benchmark_despeckling.py`, `benchmark_preprocesamiento.py`, `benchmark_integral_ocr.py`, `ocr_easyocr.py` y `comparar_ocr.py` (comparaba contra los resultados de EasyOCR). Siguen en el historial de Git. La comparación Tesseract/EasyOCR citada arriba fue un experimento puntual; el adaptador EasyOCR de `ocr/adapters.py` y `benchmark.py` se conservan.

@@ -79,3 +79,20 @@ def test_busqueda_tolera_confusiones_z_2_y_5_0(tmp_path):
         n = con.execute("SELECT count(*) FROM texto WHERE texto MATCH ?", (ix.consulta_fts(consulta),)).fetchone()[0]
         assert n == 1, consulta
     assert con.execute("SELECT count(*) FROM texto WHERE texto MATCH ?", (ix.consulta_fts("999999"),)).fetchone()[0] == 0
+
+
+def test_preguntar_expande_espanol_a_ingles_y_cita(tmp_path):
+    import preguntar, indexar_texto as ix, json
+    d = tmp_path / "ocr" / "docA"; d.mkdir(parents=True)
+    (d / "p0003.json").write_text(json.dumps({"doc_id": "docA", "pagina": 3, "sha256": "x", "estado": "ok", "caracteres": 120,
+        "texto": "The paramilitary groups were accused of the massacre in Mapiripan; judges were bribed in the region."}))
+    (tmp_path / "ocr" / "docB").mkdir()
+    (tmp_path / "ocr" / "docB" / "p0001.json").write_text(json.dumps({"doc_id": "docB", "pagina": 1, "sha256": "y", "estado": "ok", "caracteres": 90,
+        "texto": "Weather report for the capital with nothing relevant to the question asked here at all"}))
+    db = tmp_path / "i.sqlite"
+    ix.construir(tmp_path / "ocr", db)
+    res = preguntar.buscar(db, "¿Qué dicen sobre paramilitares y la masacre de Mapiripán?")
+    assert [(r["doc_id"], r["pagina"]) for r in res] == [("docA", 3)]
+    assert preguntar.buscar(db, "sobornos a jueces")[0]["doc_id"] == "docA"
+    assert preguntar.buscar(db, "paramilitares", doc="docB") == []
+    assert preguntar.terminos("¿Qué dicen los cables sobre Urabá?") == ["uraba"]
