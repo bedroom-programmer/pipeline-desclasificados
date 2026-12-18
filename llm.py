@@ -3,7 +3,7 @@
 Configuración (variables de entorno o archivo .env, que Git ignora):
   ANTHROPIC_API_KEY=...        OPENAI_API_KEY=...
   LLM_BACKEND=anthropic|openai   (opcional; por defecto el primero con clave)
-  LLM_MODELO_ANTHROPIC=claude-sonnet-5-5   LLM_MODELO_OPENAI=gpt-4o   (opcionales)
+  LLM_MODELO_ANTHROPIC=claude-sonnet-5-5   LLM_MODELO_OPENAI=gpt-5.4-mini   (opcionales)
 
 Instalar el SDK que use:  pip install -r requirements-llm.txt
 Comprobar la configuración (no imprime claves):  python llm.py
@@ -12,7 +12,7 @@ Usar estos servicios ENVÍA el contenido (imágenes de página, texto) a un terc
 import base64, importlib.util, os
 from pathlib import Path
 
-MODELOS = {"anthropic": "claude-sonnet-5-5", "openai": "gpt-4o"}
+MODELOS = {"anthropic": "claude-sonnet-5-5", "openai": "gpt-5.4-mini"}
 CLAVES = {"anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY"}
 SDK = {"anthropic": "anthropic", "openai": "openai"}
 
@@ -58,7 +58,8 @@ def completar(prompt: str, *, backend: str | None = None, modelo: str | None = N
     import openai
     partes = ([{"type": "image_url", "image_url": {"url": "data:image/png;base64," + datos}}] if datos else []) + [{"type": "text", "text": prompt}]
     msgs = ([{"role": "system", "content": sistema}] if sistema else []) + [{"role": "user", "content": partes}]
-    return openai.OpenAI().chat.completions.create(model=modelo, messages=msgs).choices[0].message.content
+    r = openai.OpenAI().chat.completions.create(model=modelo, messages=msgs, max_completion_tokens=max_tokens)
+    return r.choices[0].message.content or ""
 
 
 if __name__ == "__main__":

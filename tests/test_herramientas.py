@@ -1,5 +1,6 @@
 import json, tempfile, unittest
 from pathlib import Path
+import pytest
 import revisar, generar_registros as g, procesar, indexar_texto
 
 
@@ -127,6 +128,35 @@ def test_busqueda_sin_indice_local_usa_el_incluido(tmp_path, monkeypatch):
     local.touch()
     assert indexar_texto.indice_para_consulta(None) == local
     assert indexar_texto.indice_para_consulta(incluido) == incluido
+
+
+@pytest.mark.parametrize(("respuesta", "esperado"), [
+    ("Se menciona a Castaño [1].", "Se menciona a Castaño [1]."),
+    ("Cita inventada [9].", "no incluyó referencias válidas"),
+    ("SIN_EVIDENCIA", "no aportan evidencia suficiente"),
+])
+def test_consulta_natural_busca_alternativas_y_comprueba_citas(monkeypatch, capsys, respuesta, esperado):
+    import llm
+    import preguntar
+
+    prompts = []
+
+    def completar(prompt, **opciones):
+        assert opciones["backend"] == "openai"
+        prompts.append(prompt)
+        return "Castano" if len(prompts) == 1 else respuesta
+
+    monkeypatch.setattr(llm, "elegir_backend", lambda pedido: pedido)
+    monkeypatch.setattr(llm, "completar", completar)
+    preguntar.main([
+        "--natural", "--backend", "openai", "--db", str(indexar_texto.INDICE_INCLUIDO),
+        "--doc", "nsarchive-ebb649-19980306", "--max", "1", "¿Quién aparece en el informe?",
+    ])
+    salida = capsys.readouterr().out
+    assert esperado in salida
+    assert "[1] nsarchive-ebb649-19980306" in salida
+    assert "Cita inventada" not in salida
+    assert len(json.loads(prompts[1])["paginas"]) == 1
 
 
 def test_duplicados_agrupa_documentos_casi_identicos():

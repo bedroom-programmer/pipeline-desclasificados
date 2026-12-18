@@ -228,6 +228,7 @@ __marimo__/
 private-data/
 /models/
 /results/
+/web/node_modules/
 /corpus-1.5/
 /data/pdfs/
 /data/processed/registro-*.json

@@ -4,6 +4,8 @@ Proyecto experimental, no apto para producción ni publicación automática de e
 
 ## Buscar apenas descargues el repositorio
 
+También puedes consultar el índice directamente en el [buscador web de Desclasificados](https://bedroom-programmer.github.io/pipeline-desclasificados/). La página ejecuta la búsqueda en el navegador y admite preguntas por tema, palabras, códigos y filtros por documento.
+
 Ejecuta este comando desde la carpeta del repositorio.
 
 ```sh
@@ -28,9 +30,7 @@ python -m pip check
 python -m pytest tests/ -q
 ```
 
-Validado en macOS ARM64 con Python 3.13: 31 pruebas aprobadas (cinco advertencias de deprecación SWIG), también en un clon limpio de la rama. Sin los PDF ni los registros (no van en Git) `procesar.py` y `revisar.py` lo indican con un mensaje claro.
-
-No se ha validado una clonación remota ni la ejecución completa de Docker/OCR en ese entorno limpio.
+Probado en macOS ARM64 con Python 3.13. La búsqueda funciona desde un clon limpio con el índice incluido. `procesar.py` y `revisar.py` requieren los PDF o los registros locales, según el comando.
 
 ## Opciones de búsqueda
 
@@ -58,6 +58,19 @@ python preguntar.py "Castaño" --doc nsarchive-ebb649-19980306
 - `--doc DOC_ID` limita la búsqueda a un documento. Ambos comandos aceptan `--db /ruta/indice.sqlite` para usar otro índice.
 
 Si hay pocos resultados, prueba con menos palabras o con el término en inglés. Para comprobar un hallazgo, abre el enlace del resultado y compara el texto con la imagen de esa página del PDF. El OCR puede omitir o confundir palabras.
+
+### Responder con un modelo
+
+Con `--natural`, Claude o GPT propone términos de búsqueda y redacta una respuesta en español a partir de las páginas recuperadas. Las referencias como `[1]` apuntan al documento y la página que aparecen debajo de la respuesta. La búsqueda de páginas sigue usando el índice de texto SQLite.
+
+Instala `requirements-llm.txt` y configura `ANTHROPIC_API_KEY` u `OPENAI_API_KEY` en tu entorno o en un archivo local `.env`. El comando `python llm.py` comprueba la configuración.
+
+```sh
+python -m pip install -r requirements-llm.txt
+python preguntar.py --natural --backend openai "¿Qué denuncias sobre vínculos con paramilitares aparecen en los cables de Urabá?"
+```
+
+Usa `--backend anthropic` para Claude y `--modelo` para elegir un modelo concreto. `--max` admite entre 1 y 20 páginas para la respuesta. Este modo necesita internet y envía la pregunta y el texto seleccionado al proveedor. Está disponible en la CLI. El buscador de GitHub Pages consulta el índice local al navegador, sin enviar la consulta a un modelo.
 
 ### Usar el OCR en otras herramientas
 

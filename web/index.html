@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Busca en el texto extraído de documentos desclasificados sobre Colombia.">
+  <title>Desclasificados | Buscador de documentos</title>
+  <link rel="stylesheet" href="./estilos.css">
+  <script type="module" src="./buscador.js"></script>
+</head>
+<body>
+  <header class="cabecera">
+    <nav class="contenedor" aria-label="Proyecto">
+      <a class="marca" href="./">Desclasificados</a>
+      <a href="https://github.com/bedroom-programmer/pipeline-desclasificados">Código y datos</a>
+    </nav>
+  </header>
+
+  <main class="contenedor">
+    <h1>Busca en documentos<br class="salto"> desclasificados</h1>
+    <p class="introduccion">Consulta el texto extraído de <span id="alcance">los documentos</span> sobre Colombia. Cada coincidencia lleva a su página en el archivo original.</p>
+
+    <form id="busqueda" role="search">
+      <fieldset class="modos">
+        <legend class="solo-lectores">Tipo de búsqueda</legend>
+        <label><input type="radio" name="modo" value="tema" checked> Por tema</label>
+        <label><input type="radio" name="modo" value="literal"> Palabras y códigos</label>
+      </fieldset>
+      <div class="buscador">
+        <label for="consulta" class="solo-lectores">Pregunta o términos de búsqueda</label>
+        <input id="consulta" type="search" name="q" placeholder="¿Qué dicen los cables sobre Mapiripán?" maxlength="300" required>
+        <button class="principal" type="submit">Buscar</button>
+      </div>
+      <div class="opciones">
+        <label class="coincidir"><input id="todos" type="checkbox"> Exigir todos los términos</label>
+        <details>
+          <summary>Filtrar por documento</summary>
+          <label class="solo-lectores" for="documento">Identificador del documento</label>
+          <input id="documento" list="documentos" placeholder="Identificador del documento">
+          <datalist id="documentos"></datalist>
+        </details>
+      </div>
+      <div class="ejemplos" aria-label="Búsquedas de ejemplo">
+        <span>Prueba con</span>
+        <button type="button" data-ejemplo="masacre Mapiripán">Masacre de Mapiripán</button>
+        <button type="button" data-ejemplo="paramilitares Urabá">Paramilitares en Urabá</button>
+        <button type="button" data-ejemplo="271749Z" data-modo="literal">271749Z</button>
+      </div>
+    </form>
+
+    <noscript><p>Activa JavaScript para buscar en el navegador o descarga <a href="./indice.sqlite">el índice SQLite</a>.</p></noscript>
+    <section class="resultados" aria-labelledby="resultados-titulo">
+      <h2 id="resultados-titulo">Resultados</h2>
+      <p id="estado" role="status">Cargando el índice…</p>
+      <div id="resultados"></div>
+      <button class="secundario" id="mas" type="button" hidden>Ver más coincidencias</button>
+    </section>
+  </main>
+
+  <footer class="pie">
+    <div class="contenedor">
+      <p>Texto extraído por OCR, sin verificación humana. Fuente <a href="https://nsarchive.gwu.edu/">National Security Archive</a>.</p>
+      <nav aria-label="Más formas de consultar">
+        <a href="./indice.sqlite" download>Descargar el índice SQLite</a>
+        <a href="https://github.com/bedroom-programmer/pipeline-desclasificados#responder-con-un-modelo">Consultar con Claude o GPT</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>
