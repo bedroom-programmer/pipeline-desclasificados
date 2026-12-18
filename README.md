@@ -18,7 +18,42 @@ python -m pytest tests/ -q
 
 Validado en macOS ARM64 con Python 3.13: 31 pruebas aprobadas (cinco advertencias de deprecación SWIG), también en un clon limpio de la rama. Sin los PDF ni los registros (no van en Git) `procesar.py` y `revisar.py` lo indican con un mensaje claro.
 
-Para consultar el contenido: `python preguntar.py "¿qué dicen sobre ...?"` (ver `docs/PROCESO.md`). No se ha validado una clonación remota ni la ejecución completa de Docker/OCR en ese entorno limpio.
+No se ha validado una clonación remota ni la ejecución completa de Docker/OCR en ese entorno limpio.
+
+## Buscar en el texto extraído de los documentos
+
+Ejecuta los comandos desde la raíz del repositorio. Las búsquedas consultan el OCR por página en el índice local `results/indice.sqlite` y funcionan sin claves de API.
+
+### Preparar el índice
+
+- Si ya tienes `results/indice.sqlite`, puedes buscar directamente.
+- Si tienes los JSON de OCR por página, ejecuta `python indexar_texto.py`. Para cada página se prioriza `results/ocr-vision`, seguido de `results/ocr-avanzado` y `results/ocr-tesseract`. Vuelve a ejecutar el comando si cambia el OCR.
+- Si partes de los PDF, necesitas los lotes locales con sus manifiestos en `data/pdfs/` y Tesseract con los idiomas `eng` y `spa`. Después de instalar las dependencias de Python, ejecuta `python procesar.py` para generar el OCR y el índice. Los datos del corpus y sus resultados se obtienen por separado del código. Consulta [el proceso del corpus](docs/PROCESO.md).
+
+### Buscar palabras, nombres o códigos
+
+```sh
+python indexar_texto.py --buscar "paramilitary Uraba"
+python indexar_texto.py --buscar "271749Z"
+```
+
+Esta búsqueda exige que todos los términos aparezcan en la misma página, en cualquier orden. Ignora mayúsculas y tildes, y admite confusiones habituales del OCR en códigos, como `Z` por `2`. Devuelve hasta 15 páginas con el identificador del documento (`doc_id`), el número de página (`p.N`) y un fragmento. Los corchetes señalan las palabras resaltadas en el texto.
+
+### Buscar por tema o hacer una pregunta en español
+
+```sh
+python preguntar.py "¿Qué dicen los cables sobre paramilitares en Urabá?"
+python preguntar.py "masacre Mapiripán" --todos --max 5 --contexto
+python preguntar.py "Castaño" --doc nsarchive-ebb649-19980306
+```
+
+`preguntar.py` devuelve pasajes del OCR ordenados por relevancia. Usa un glosario para buscar también equivalentes en inglés, el idioma de la mayoría de los documentos. Por defecto basta con que aparezca alguno de los términos y se muestran hasta 10 páginas.
+
+- `--todos` exige que cada término relevante o una de sus variantes aparezca en la misma página.
+- `--max N` fija cuántas páginas se muestran y `--contexto` muestra el OCR completo de cada página.
+- `--doc DOC_ID` limita la búsqueda a un documento. Ambos comandos aceptan `--db /ruta/indice.sqlite` para usar otro índice.
+
+Si hay pocos resultados, prueba con menos palabras o con el término en inglés. Para comprobar un hallazgo, busca el `doc_id` en los archivos `data/pdfs/b*/manifest-current.json`. El campo `filename` indica qué archivo abrir en la subcarpeta `pdfs/` del lote. Ve a la página `p.N` del PDF, contando desde 1, y compara el texto con la imagen original. El OCR puede omitir o confundir palabras.
 
 ## Gestor de lotes y auditoría local
 
