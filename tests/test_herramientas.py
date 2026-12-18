@@ -98,6 +98,37 @@ def test_preguntar_expande_espanol_a_ingles_y_cita(tmp_path):
     assert preguntar.terminos("¿Qué dicen los cables sobre Urabá?") == ["uraba"]
 
 
+def test_indice_de_consulta_usa_solo_documentos_del_catalogo(tmp_path):
+    import sqlite3
+
+    ocr = tmp_path / "ocr"
+    for doc_id in ("publicado", "excluido"):
+        carpeta = ocr / doc_id
+        carpeta.mkdir(parents=True)
+        (carpeta / "p0001.json").write_text(json.dumps({
+            "doc_id": doc_id, "pagina": 1, "sha256": "x", "estado": "ok",
+            "texto": "Sample text from the OCR.", "caracteres": 21,
+        }))
+    db = tmp_path / "indice.sqlite"
+    indexar_texto.construir(ocr, db, documentos={"publicado"})
+    with sqlite3.connect(db) as con:
+        assert con.execute("SELECT doc_id FROM paginas").fetchall() == [("publicado",)]
+        assert con.execute("SELECT doc_id FROM texto").fetchall() == [("publicado",)]
+
+
+def test_busqueda_sin_indice_local_usa_el_incluido(tmp_path, monkeypatch):
+    local = tmp_path / "local.sqlite"
+    incluido = tmp_path / "incluido.sqlite"
+    incluido.touch()
+    monkeypatch.setattr(indexar_texto, "INDICE_LOCAL", local)
+    monkeypatch.setattr(indexar_texto, "INDICE_INCLUIDO", incluido)
+    assert indexar_texto.indice_para_consulta(None) == incluido
+
+    local.touch()
+    assert indexar_texto.indice_para_consulta(None) == local
+    assert indexar_texto.indice_para_consulta(incluido) == incluido
+
+
 def test_duplicados_agrupa_documentos_casi_identicos():
     import duplicados
     base = {f"palabra{chr(97 + i)}{chr(97 + j)}" for i in range(9) for j in range(12)}

@@ -2,6 +2,18 @@
 
 Proyecto experimental, no apto para producción ni publicación automática de evidencia histórica.
 
+## Buscar apenas descargues el repositorio
+
+Ejecuta este comando desde la carpeta del repositorio.
+
+```sh
+python preguntar.py "¿Qué dicen los cables sobre Mapiripán?"
+```
+
+El archivo `data/consulta/indice.sqlite` incluido en la descarga contiene el texto extraído de **833 páginas de 96 documentos**. Solo necesitas Python 3.10 o posterior con SQLite FTS5, incluido en las distribuciones habituales de Python. La búsqueda funciona sin descargar los PDF, instalar paquetes, ejecutar OCR ni configurar una API. Los resultados muestran un fragmento, el número de página y un enlace al documento original. Añade `--contexto` para leer el texto extraído de la página completa.
+
+Los documentos proceden del [National Security Archive](https://nsarchive.gwu.edu/). El [catálogo de fuentes](data/consulta/fuentes.json) identifica el original de cada documento incluido. Se dejaron fuera cuatro archivos que contienen documentos de empresas o artículos de prensa adjuntos. El texto que se muestra proviene de OCR sin verificar.
+
 ## Estado al 14 de diciembre de 2026
 
 El gestor de lotes v005 permitió construir un corpus local de 100 PDF únicos y 100 registros JSON en siete lotes (862 páginas). La auditoría estructural local fue aprobada sin errores; las 96 citas se localizaron en su página (92 literales en el OCR, 4 con diferencias de OCR; ver docs/PROCESO.md); eso no verifica resúmenes ni traducciones. Todos los registros son borradores `ai_draft`; ninguno tiene verificación humana. Véase [AUDIT.md](AUDIT.md) y [CHANGELOG.md](CHANGELOG.md).
@@ -20,15 +32,7 @@ Validado en macOS ARM64 con Python 3.13: 31 pruebas aprobadas (cinco advertencia
 
 No se ha validado una clonación remota ni la ejecución completa de Docker/OCR en ese entorno limpio.
 
-## Buscar en el texto extraído de los documentos
-
-Ejecuta los comandos desde la raíz del repositorio. Las búsquedas consultan el OCR por página en el índice local `results/indice.sqlite` y funcionan sin claves de API.
-
-### Preparar el índice
-
-- Si ya tienes `results/indice.sqlite`, puedes buscar directamente.
-- Si tienes los JSON de OCR por página, ejecuta `python indexar_texto.py`. Para cada página se prioriza `results/ocr-vision`, seguido de `results/ocr-avanzado` y `results/ocr-tesseract`. Vuelve a ejecutar el comando si cambia el OCR.
-- Si partes de los PDF, necesitas los lotes locales con sus manifiestos en `data/pdfs/` y Tesseract con los idiomas `eng` y `spa`. Después de instalar las dependencias de Python, ejecuta `python procesar.py` para generar el OCR y el índice. Los datos del corpus y sus resultados se obtienen por separado del código. Consulta [el proceso del corpus](docs/PROCESO.md).
+## Opciones de búsqueda
 
 ### Buscar palabras, nombres o códigos
 
@@ -53,11 +57,27 @@ python preguntar.py "Castaño" --doc nsarchive-ebb649-19980306
 - `--max N` fija cuántas páginas se muestran y `--contexto` muestra el OCR completo de cada página.
 - `--doc DOC_ID` limita la búsqueda a un documento. Ambos comandos aceptan `--db /ruta/indice.sqlite` para usar otro índice.
 
-Si hay pocos resultados, prueba con menos palabras o con el término en inglés. Para comprobar un hallazgo, busca el `doc_id` en los archivos `data/pdfs/b*/manifest-current.json`. El campo `filename` indica qué archivo abrir en la subcarpeta `pdfs/` del lote. Ve a la página `p.N` del PDF, contando desde 1, y compara el texto con la imagen original. El OCR puede omitir o confundir palabras.
+Si hay pocos resultados, prueba con menos palabras o con el término en inglés. Para comprobar un hallazgo, abre el enlace del resultado y compara el texto con la imagen de esa página del PDF. El OCR puede omitir o confundir palabras.
+
+### Usar el OCR en otras herramientas
+
+En cualquier lector de SQLite, abre `data/consulta/indice.sqlite`. La tabla `texto` contiene `doc_id`, `pagina` y `contenido`, con el texto extraído de cada página. Si tienes el programa `sqlite3`, puedes exportar esas tres columnas a un CSV con este comando.
+
+```sh
+sqlite3 -header -csv data/consulta/indice.sqlite \
+  'SELECT doc_id, pagina, contenido FROM texto ORDER BY doc_id, pagina' > texto-por-pagina.csv
+```
+
+### Crear un índice con tus propios PDF u OCR
+
+- Si tienes los JSON de OCR por página, ejecuta `python indexar_texto.py` para generar `results/indice.sqlite`. Para cada página se prioriza `results/ocr-vision`, seguido de `results/ocr-avanzado` y `results/ocr-tesseract`.
+- Si partes de los PDF, necesitas los lotes locales con sus manifiestos en `data/pdfs/` y Tesseract con los idiomas `eng` y `spa`. Después de instalar las dependencias de Python, ejecuta `python procesar.py`. Consulta [el proceso del corpus](docs/PROCESO.md).
+- Cuando existe `results/indice.sqlite`, los dos comandos de búsqueda lo usan por defecto. Con `--db data/consulta/indice.sqlite` puedes volver a consultar la copia incluida.
+- Con el OCR original disponible, se puede regenerar la copia publicada con `python indexar_texto.py --catalogo data/consulta/fuentes.json --db data/consulta/indice.sqlite`.
 
 ## Gestor de lotes y auditoría local
 
-El gestor `gestionar_lotes.py` corresponde a v005 y es independiente del piloto descrito más abajo. El corpus, los paquetes intermedios y los modelos no se distribuyen con esta versión. La auditoría requiere los siete lotes locales, sus inventarios, manifiestos, PDF, registros y consolidado.
+El gestor `gestionar_lotes.py` corresponde a v005 y es independiente del piloto descrito más abajo. La auditoría requiere los siete lotes locales, sus inventarios, manifiestos, PDF, registros y consolidado.
 
 ```sh
 python gestionar_lotes.py --help
@@ -68,7 +88,7 @@ El auditor es de solo lectura. El gestor puede modificar archivos y realizar sol
 
 ## Distribución y seguridad
 
-La licencia MIT del software no implica permiso para redistribuir PDF, recortes, pesos de modelos ni registros derivados. Mantener estos materiales fuera de Git hasta revisar derechos y calidad. El registro histórico previamente versionado requiere revisión separada. Los hashes comprueban integridad binaria, no autenticidad histórica. No ejecutar PDF no confiables: los límites de recursos no son un sandbox.
+La licencia MIT cubre el software. El índice de consulta contiene OCR de los documentos del catálogo, con atribución al National Security Archive según sus [condiciones de uso](https://nsarchive.gwu.edu/about/guide-researchers-outside-gwu#terms-and-conditions). Los PDF, recortes, pesos de modelos y registros de trabajo quedan fuera de la distribución de consulta. Los hashes comprueban integridad binaria, no autenticidad histórica. No ejecutar PDF no confiables: los límites de recursos no son un sandbox.
 
 ## Documentación del piloto anterior (1.0–1.5)
 

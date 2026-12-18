@@ -53,8 +53,8 @@ El gestor puede modificar archivos y usar la red: respaldar antes y usar `--simu
 5. **Evaluación aproximada del OCR (sin referencia humana).** Frente a la capa de texto incrustada (596 páginas), la coincidencia de palabras tiene mediana 0,91 y 87 páginas quedan bajo 0,6; la capa nativa suele ser OCR ruidoso del archivo de origen, así que no es verdad de referencia. Tesseract vs EasyOCR: 845 de 862 páginas con texto suficiente en ambos; 177 de prioridad alta (`results/ocr-comparacion/`). Sigue sin CER/WER certificable.
 5b. **Control de calidad por página básico** (`results/revision_paginas.csv`). Falta afinarlo y evaluar el OCR contra transcripciones humanas.
 6. **Revisión humana: solo línea de comandos.** Quien verifique debe comparar con el PDF; una verificación se invalida si el registro cambia.
-7. **Consulta básica hecha** (`python indexar_texto.py --buscar "término"`). Falta una interfaz de preguntas.
-8. **Derechos de redistribución** sin decidir (decisión del dueño del repositorio).
+7. **Consulta lista para usar**. `python preguntar.py "término"` y `python indexar_texto.py --buscar "término"` pueden leer el índice incluido en el repositorio.
+8. **Alcance de la distribución**. El índice incluido contiene OCR de 96 documentos y enlaces a sus fuentes. El [catálogo](../data/consulta/fuentes.json) identifica los archivos incluidos. Cuatro archivos con documentos de empresas o artículos de prensa adjuntos solo se procesan en el corpus local.
 
 ## Orden recomendado
 

@@ -9,13 +9,15 @@ No inventa respuestas: recupera pasajes del OCR con documento y página para que
 lean (o se los pase a un modelo de lenguaje para que redacte con citas). Los textos
 están en inglés en su mayoría; la pregunta puede ir en español: se expanden los
 términos con un glosario es->en y se buscan por raíz (paramilitar* encuentra
-paramilitary y paramilitares). Requiere el índice: `python procesar.py` o
-`python indexar_texto.py`. El texto es OCR sin verificar.
+paramilitary y paramilitares). La descarga incluye un índice listo para consultar.
+El texto es OCR sin verificar.
 """
 import argparse, re, sqlite3, sys, unicodedata
 from pathlib import Path
 
-DB = Path("results/indice.sqlite")
+from indexar_texto import INDICE_LOCAL, fuentes_de_consulta, indice_para_consulta
+
+DB = INDICE_LOCAL
 
 PARASITAS = set("""a al algo ante con contra cual cuales cuando de del desde donde dos el ella ellos en entre es esta estan este
 esto estos fue fueron ha han hay la las le les lo los mas me mi muy no nos o para pero por que quien quienes se sin sobre son su sus
@@ -100,16 +102,17 @@ def main(argv=None) -> None:
     a.add_argument("--doc", help="limitar a un doc_id")
     a.add_argument("--todos", action="store_true", help="exigir todos los términos en la página (más preciso)")
     a.add_argument("--contexto", action="store_true", help="imprimir el texto completo de cada página")
-    a.add_argument("--db", type=Path, default=DB)
+    a.add_argument("--db", type=Path, help="ruta del índice SQLite")
     args = a.parse_args(argv)
-    if not args.db.exists():
-        sys.exit(f"No existe el índice {args.db}. Crearlo con: python procesar.py (o python indexar_texto.py).")
-    res = buscar(args.db, args.pregunta, args.max, args.doc, args.todos)
+    res = buscar(indice_para_consulta(args.db), args.pregunta, args.max, args.doc, args.todos)
     if not res:
         sys.exit("Sin resultados. Probar con otras palabras (los textos están en inglés) o menos términos.")
+    fuentes = fuentes_de_consulta()
     print(f"{len(res)} páginas relevantes para: {args.pregunta}\n")
     for i, r in enumerate(res, 1):
         print(f"[{i}] {r['doc_id']}  p.{r['pagina']}  ({etiqueta(r)})")
+        if r["doc_id"] in fuentes:
+            print(f"    National Security Archive: {fuentes[r['doc_id']]}#page={r['pagina']}")
         if args.contexto:
             print(r["texto"].strip(), end="\n\n")
         else:

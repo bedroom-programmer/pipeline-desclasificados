@@ -12,6 +12,26 @@ import argparse, json, re, sqlite3, sys
 from pathlib import Path
 
 MIN_CARACTERES = 40
+INDICE_LOCAL = Path("results/indice.sqlite")
+DATOS_CONSULTA = Path(__file__).resolve().parent / "data" / "consulta"
+INDICE_INCLUIDO = DATOS_CONSULTA / "indice.sqlite"
+CATALOGO_INCLUIDO = DATOS_CONSULTA / "fuentes.json"
+
+
+def indice_para_consulta(db: Path | None) -> Path:
+    if db is None:
+        db = INDICE_LOCAL if INDICE_LOCAL.is_file() else INDICE_INCLUIDO
+    if not db.is_file():
+        sys.exit(f"No existe el índice {db}. Crearlo con: python procesar.py (o python indexar_texto.py).")
+    return db
+
+
+def cargar_catalogo(ruta: Path) -> dict[str, str]:
+    return json.loads(ruta.read_text(encoding="utf-8"))
+
+
+def fuentes_de_consulta() -> dict[str, str]:
+    return cargar_catalogo(CATALOGO_INCLUIDO) if CATALOGO_INCLUIDO.is_file() else {}
 
 
 _CONFUSOS = str.maketrans({"z": "2", "o": "0", "5": "0", "s": "0", "b": "8", "i": "1", "l": "1"})
@@ -56,9 +76,14 @@ def paginas(fuentes: list[Path]) -> list[Path]:
     return [elegidas[k] for k in sorted(elegidas)]
 
 
-def construir(ocr, db: Path) -> None:
+def construir(ocr, db: Path, *, documentos: set[str] | None = None) -> None:
     fuentes = [ocr] if isinstance(ocr, Path) else list(ocr)
     pages = paginas(fuentes)
+    if documentos is not None:
+        pages = [p for p in pages if p.parent.name in documentos]
+        faltantes = documentos - {p.parent.name for p in pages}
+        if faltantes:
+            sys.exit(f"Sin OCR para documentos del catálogo: {', '.join(sorted(faltantes))}")
     if not pages:
         sys.exit(f"Sin páginas OCR en {fuentes}")
     db.parent.mkdir(parents=True, exist_ok=True)
@@ -69,6 +94,8 @@ def construir(ocr, db: Path) -> None:
     con.execute("CREATE VIRTUAL TABLE texto USING fts5(doc_id UNINDEXED, pagina UNINDEXED, contenido, canon, tokenize='unicode61 remove_diacritics 2')")
     for p in pages:
         r = json.loads(p.read_text())
+        if documentos is not None and r["doc_id"] != p.parent.name:
+            sys.exit(f"El identificador en {p} no coincide con su carpeta")
         ok = r.get("estado") == "ok"
         chars = r.get("caracteres", 0) if ok else 0
         revisar = int(not ok or chars < MIN_CARACTERES)
@@ -95,17 +122,25 @@ def consulta_fts(consulta: str) -> str:
 def buscar(db: Path, consulta: str, limite: int = 15) -> None:
     con = sqlite3.connect(db)
     q = consulta_fts(consulta)
+    fuentes = fuentes_de_consulta()
     for doc, pag, frag in con.execute(
         "SELECT doc_id, pagina, snippet(texto, 2, '[', ']', ' … ', 18) FROM texto WHERE texto MATCH ? ORDER BY rank LIMIT ?",
         (q, limite),
     ):
         print(f"{doc} p.{pag}: {' '.join(frag.split())}")
+        if doc in fuentes:
+            print(f"    National Security Archive: {fuentes[doc]}#page={pag}")
 
 
 if __name__ == "__main__":
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("--ocr", type=Path, nargs="+", default=[Path("results/ocr-vision"), Path("results/ocr-avanzado"), Path("results/ocr-tesseract")], help="Carpetas de OCR por prioridad (la primera gana)")
-    a.add_argument("--db", type=Path, default=Path("results/indice.sqlite"))
+    a.add_argument("--db", type=Path, help="ruta del índice SQLite")
+    a.add_argument("--catalogo", type=Path, help="indexar solo los doc_id del catálogo JSON")
     a.add_argument("--buscar")
     args = a.parse_args()
-    buscar(args.db, args.buscar) if args.buscar else construir(args.ocr, args.db)
+    if args.buscar:
+        buscar(indice_para_consulta(args.db), args.buscar)
+    else:
+        documentos = set(cargar_catalogo(args.catalogo)) if args.catalogo else None
+        construir(args.ocr, args.db or INDICE_LOCAL, documentos=documentos)
